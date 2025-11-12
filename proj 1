@@ -1,0 +1,752 @@
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(const DevBuddyApp());
+}
+
+class DevBuddyApp extends StatefulWidget {
+  const DevBuddyApp({Key? key}) : super(key: key);
+
+  @override
+  State<DevBuddyApp> createState() => _DevBuddyAppState();
+}
+
+class _DevBuddyAppState extends State<DevBuddyApp> {
+  bool isDarkMode = false;
+
+  void toggleTheme() {
+    setState(() {
+      isDarkMode = !isDarkMode;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'DevBuddy',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        primarySwatch: Colors.blue,
+        brightness: Brightness.light,
+        scaffoldBackgroundColor: Colors.grey[100],
+      ),
+      darkTheme: ThemeData(
+        primarySwatch: Colors.blue,
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: Colors.grey[900],
+      ),
+      themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
+      home: HomePage(toggleTheme: toggleTheme, isDarkMode: isDarkMode),
+    );
+  }
+}
+
+class HomePage extends StatefulWidget {
+  final VoidCallback toggleTheme;
+  final bool isDarkMode;
+
+  const HomePage({
+    Key? key,
+    required this.toggleTheme,
+    required this.isDarkMode,
+  }) : super(key: key);
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  int _currentIndex = 0;
+  int totalXP = 0;
+  int currentStreak = 0;
+  List<Habit> habits = [];
+  List<JournalEntry> journalEntries = [];
+
+  void addXP(int points) {
+    setState(() {
+      totalXP += points;
+    });
+  }
+
+  void addHabit(Habit habit) {
+    setState(() {
+      habits.add(habit);
+    });
+  }
+
+  void toggleHabitComplete(int index) {
+    setState(() {
+      habits[index].isCompleted = !habits[index].isCompleted;
+      if (habits[index].isCompleted) {
+        addXP(10);
+      } else {
+        totalXP = (totalXP - 10).clamp(0, double.infinity).toInt();
+      }
+    });
+  }
+
+  void addJournalEntry(JournalEntry entry) {
+    setState(() {
+      journalEntries.add(entry);
+      addXP(15);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final List<Widget> pages = [
+      DashboardScreen(
+        totalXP: totalXP,
+        currentStreak: currentStreak,
+        habitsCompleted: habits.where((h) => h.isCompleted).length,
+        totalHabits: habits.length,
+      ),
+      HabitTrackerScreen(
+        habits: habits,
+        onAddHabit: addHabit,
+        onToggleHabit: toggleHabitComplete,
+      ),
+      FocusTimerScreen(onTimerComplete: () => addXP(25)),
+      LearningJournalScreen(
+        entries: journalEntries,
+        onAddEntry: addJournalEntry,
+      ),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('DevBuddy 👨‍💻'),
+        actions: [
+          IconButton(
+            icon: Icon(widget.isDarkMode ? Icons.light_mode : Icons.dark_mode),
+            onPressed: widget.toggleTheme,
+          ),
+        ],
+      ),
+      body: pages[_currentIndex],
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _currentIndex,
+        onTap: (index) => setState(() => _currentIndex = index),
+        type: BottomNavigationBarType.fixed,
+        items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.dashboard), label: 'Home'),
+          BottomNavigationBarItem(icon: Icon(Icons.check_circle), label: 'Habits'),
+          BottomNavigationBarItem(icon: Icon(Icons.timer), label: 'Focus'),
+          BottomNavigationBarItem(icon: Icon(Icons.book), label: 'Journal'),
+        ],
+      ),
+    );
+  }
+}
+
+// Dashboard Screen
+class DashboardScreen extends StatelessWidget {
+  final int totalXP;
+  final int currentStreak;
+  final int habitsCompleted;
+  final int totalHabits;
+
+  const DashboardScreen({
+    Key? key,
+    required this.totalXP,
+    required this.currentStreak,
+    required this.habitsCompleted,
+    required this.totalHabits,
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Welcome back, Developer! 🚀',
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: _StatCard(
+                  title: 'Total XP',
+                  value: totalXP.toString(),
+                  icon: Icons.stars,
+                  color: Colors.amber,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _StatCard(
+                  title: 'Streak',
+                  value: '$currentStreak days',
+                  icon: Icons.local_fire_department,
+                  color: Colors.orange,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Today\'s Progress',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: LinearProgressIndicator(
+                          value: totalHabits > 0 ? habitsCompleted / totalHabits : 0,
+                          minHeight: 8,
+                          backgroundColor: Colors.grey[300],
+                          valueColor: AlwaysStoppedAnimation<Color>(Colors.green),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        '$habitsCompleted/$totalHabits',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Habits completed today',
+                    style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          _QuickTip(),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  final String title;
+  final String value;
+  final IconData icon;
+  final Color color;
+
+  const _StatCard({
+    required this.title,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Icon(icon, size: 40, color: color),
+            const SizedBox(height: 8),
+            Text(
+              value,
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            ),
+            Text(
+              title,
+              style: TextStyle(color: Colors.grey[600], fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickTip extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: Colors.blue[50],
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Icon(Icons.lightbulb, color: Colors.blue[700]),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Quick Tip 💡',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.blue[900],
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Use the Focus Timer to stay productive with 25-minute sessions!',
+                    style: TextStyle(fontSize: 12, color: Colors.blue[800]),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Habit Tracker Screen
+class Habit {
+  String name;
+  bool isCompleted;
+
+  Habit({required this.name, this.isCompleted = false});
+}
+
+class HabitTrackerScreen extends StatefulWidget {
+  final List<Habit> habits;
+  final Function(Habit) onAddHabit;
+  final Function(int) onToggleHabit;
+
+  const HabitTrackerScreen({
+    Key? key,
+    required this.habits,
+    required this.onAddHabit,
+    required this.onToggleHabit,
+  }) : super(key: key);
+
+  @override
+  State<HabitTrackerScreen> createState() => _HabitTrackerScreenState();
+}
+
+class _HabitTrackerScreenState extends State<HabitTrackerScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _habitController = TextEditingController();
+
+  void _addHabit() {
+    if (_formKey.currentState!.validate()) {
+      widget.onAddHabit(Habit(name: _habitController.text));
+      _habitController.clear();
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: widget.habits.isEmpty
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.add_task, size: 80, color: Colors.grey[400]),
+                  const SizedBox(height: 16),
+                  Text(
+                    'No habits yet!',
+                    style: TextStyle(fontSize: 20, color: Colors.grey[600]),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Tap + to add your first coding goal',
+                    style: TextStyle(color: Colors.grey[500]),
+                  ),
+                ],
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: widget.habits.length,
+              itemBuilder: (context, index) {
+                final habit = widget.habits[index];
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: ListTile(
+                    leading: Checkbox(
+                      value: habit.isCompleted,
+                      onChanged: (_) => widget.onToggleHabit(index),
+                    ),
+                    title: Text(
+                      habit.name,
+                      style: TextStyle(
+                        decoration: habit.isCompleted
+                            ? TextDecoration.lineThrough
+                            : null,
+                      ),
+                    ),
+                    trailing: habit.isCompleted
+                        ? const Chip(
+                            label: Text('+10 XP', style: TextStyle(fontSize: 10)),
+                            backgroundColor: Colors.green,
+                          )
+                        : null,
+                  ),
+                );
+              },
+            ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () {
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Add New Habit'),
+              content: Form(
+                key: _formKey,
+                child: TextFormField(
+                  controller: _habitController,
+                  decoration: const InputDecoration(
+                    labelText: 'Habit Name',
+                    hintText: 'e.g., Code for 1 hour',
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Please enter a habit name';
+                    }
+                    return null;
+                  },
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: _addHabit,
+                  child: const Text('Add'),
+                ),
+              ],
+            ),
+          );
+        },
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+}
+
+// Focus Timer Screen
+class FocusTimerScreen extends StatefulWidget {
+  final VoidCallback onTimerComplete;
+
+  const FocusTimerScreen({Key? key, required this.onTimerComplete}) : super(key: key);
+
+  @override
+  State<FocusTimerScreen> createState() => _FocusTimerScreenState();
+}
+
+class _FocusTimerScreenState extends State<FocusTimerScreen>
+    with SingleTickerProviderStateMixin {
+  int secondsRemaining = 25 * 60;
+  bool isRunning = false;
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _toggleTimer() {
+    setState(() {
+      isRunning = !isRunning;
+    });
+
+    if (isRunning) {
+      _startTimer();
+      _controller.repeat(reverse: true);
+    } else {
+      _controller.stop();
+    }
+  }
+
+  void _startTimer() {
+    Future.delayed(const Duration(seconds: 1), () {
+      if (isRunning && mounted) {
+        setState(() {
+          if (secondsRemaining > 0) {
+            secondsRemaining--;
+            _startTimer();
+          } else {
+            isRunning = false;
+            _controller.stop();
+            widget.onTimerComplete();
+            _showCompletionDialog();
+          }
+        });
+      }
+    });
+  }
+
+  void _resetTimer() {
+    setState(() {
+      secondsRemaining = 25 * 60;
+      isRunning = false;
+    });
+    _controller.stop();
+  }
+
+  void _showCompletionDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('🎉 Session Complete!'),
+        content: const Text('Great job! You earned 25 XP!'),
+        actions: [
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _resetTimer();
+            },
+            child: const Text('Start New Session'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatTime() {
+    int minutes = secondsRemaining ~/ 60;
+    int seconds = secondsRemaining % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    double progress = 1 - (secondsRemaining / (25 * 60));
+
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            'Focus Session',
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: 40),
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              SizedBox(
+                width: 250,
+                height: 250,
+                child: CircularProgressIndicator(
+                  value: progress,
+                  strokeWidth: 12,
+                  backgroundColor: Colors.grey[300],
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    isRunning ? Colors.blue : Colors.green,
+                  ),
+                ),
+              ),
+              AnimatedBuilder(
+                animation: _controller,
+                builder: (context, child) {
+                  return Transform.scale(
+                    scale: 1 + (_controller.value * 0.05),
+                    child: child,
+                  );
+                },
+                child: Text(
+                  _formatTime(),
+                  style: const TextStyle(
+                    fontSize: 48,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 40),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              ElevatedButton.icon(
+                onPressed: _toggleTimer,
+                icon: Icon(isRunning ? Icons.pause : Icons.play_arrow),
+                label: Text(isRunning ? 'Pause' : 'Start'),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                ),
+              ),
+              const SizedBox(width: 16),
+              OutlinedButton.icon(
+                onPressed: _resetTimer,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Reset'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          const Chip(
+            avatar: Icon(Icons.stars, size: 16, color: Colors.white),
+            label: Text('Complete to earn 25 XP!'),
+            backgroundColor: Colors.orange,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Learning Journal Screen
+class JournalEntry {
+  final String content;
+  final DateTime date;
+
+  JournalEntry({required this.content, required this.date});
+}
+
+class LearningJournalScreen extends StatefulWidget {
+  final List<JournalEntry> entries;
+  final Function(JournalEntry) onAddEntry;
+
+  const LearningJournalScreen({
+    Key? key,
+    required this.entries,
+    required this.onAddEntry,
+  }) : super(key: key);
+
+  @override
+  State<LearningJournalScreen> createState() => _LearningJournalScreenState();
+}
+
+class _LearningJournalScreenState extends State<LearningJournalScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _contentController = TextEditingController();
+
+  void _addEntry() {
+    if (_formKey.currentState!.validate()) {
+      widget.onAddEntry(JournalEntry(
+        content: _contentController.text,
+        date: DateTime.now(),
+      ));
+      _contentController.clear();
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: widget.entries.isEmpty
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.auto_stories, size: 80, color: Colors.grey[400]),
+                  const SizedBox(height: 16),
+                  Text(
+                    'No journal entries yet!',
+                    style: TextStyle(fontSize: 20, color: Colors.grey[600]),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Record what you learned today',
+                    style: TextStyle(color: Colors.grey[500]),
+                  ),
+                ],
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: widget.entries.length,
+              itemBuilder: (context, index) {
+                final entry = widget.entries[widget.entries.length - 1 - index];
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.calendar_today, size: 16, color: Colors.grey[600]),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${entry.date.day}/${entry.date.month}/${entry.date.year}',
+                              style: TextStyle(
+                                color: Colors.grey[600],
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Text(entry.content),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () {
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('New Journal Entry'),
+              content: Form(
+                key: _formKey,
+                child: TextFormField(
+                  controller: _contentController,
+                  decoration: const InputDecoration(
+                    labelText: 'What did you learn today?',
+                    hintText: 'Share your insights...',
+                  ),
+                  maxLines: 5,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Please write something';
+                    }
+                    if (value.trim().length < 10) {
+                      return 'Write at least 10 characters';
+                    }
+                    return null;
+                  },
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: _addEntry,
+                  child: const Text('Save (+15 XP)'),
+                ),
+              ],
+            ),
+          );
+        },
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+}
